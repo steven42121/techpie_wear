@@ -1,0 +1,79 @@
+{
+  "item": {
+    "id": "club.geekpie.techpie",
+    "restype": "quick_app",
+    "name": "techpie",
+    "description": "上科大校园服务平台techpie的手环版本",
+    "preview": [
+      "media/截图 2026-12-04 13-37-04.png",
+      "media/截图 2026-12-04 13-37-45.png",
+      "media/截图 2026-12-04 13-38-05.png"
+    ],
+    "icon": "media/logo.png",
+    "cover": "media/截图 2026-12-04 13-40-29.png",
+    "author": [
+      {
+        "name": "steven",
+        "bindABAccount": true
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "github仓库",
+      "url": "https://github.com/steven42121/techpie_wear",
+      "icon": "github-logo"
+    },
+    {
+      "title": "techpie官网",
+      "url": "https://techpie.geekpie.club",
+      "icon": "globe"
+    }
+  ],
+  "downloads": {
+    "xmb10": {
+      "version": "1.0.3",
+      "file_name": "downloads/club.geekpie.techpie.release.1.0.3.rpk",
+      "versionCode": 103
+    },
+    "xmb9": {
+      "version": "1.0.3",
+      "file_name": "downloads/club.geekpie.techpie.release.1.0.3.rpk",
+      "versionCode": 103
+    },
+    "xmb11": {
+      "version": "1.0.3",
+      "file_name": "downloads/club.geekpie.techpie.release.1.0.3.rpk",
+      "versionCode": 103
+    },
+    "xmb11nfc": {
+      "version": "1.0.3",
+      "file_name": "downloads/club.geekpie.techpie.release.1.0.3.rpk",
+      "versionCode": 103
+    },
+    "xmb10nfc": {
+      "version": "1.0.3",
+      "file_name": "downloads/club.geekpie.techpie.release.1.0.3.rpk",
+      "versionCode": 103
+    }
+  },
+  "ext": {
+    "trialDownloads": {
+      "xmb10p": {
+        "version": "0.15.33",
+        "file_name": "downloads/trial/club.geekpie.techpie.release.0.15.33.rpk",
+        "versionCode": 81
+      },
+      "xmb9p": {
+        "version": "0.15.33",
+        "file_name": "downloads/trial/club.geekpie.techpie.release.0.15.33.rpk",
+        "versionCode": 81
+      },
+      "xmws441": {
+        "version": "0.16.3",
+        "file_name": "downloads/trial/club.geekpie.techpie.release.0.16.3.rpk",
+        "versionCode": 73
+      }
+    }
+  }
+}
