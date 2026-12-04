@@ -1,0 +1,103 @@
+{
+  "description": "Synthetic d=1 test key only. PNG hashes captured before the 2026-11-26 scanline optimization; payload byte i = (i * 73 + 19) & 255. Never run synchronous host tests on a watch.",
+  "baselinePngSha256": {
+    "band": "03dad052cf4e18454f4fa2df9e5c0c3e1cf0ca0b1ba7cad5491829f8db16dae5",
+    "circle_watch": "f7c0a3ae723b4f8ec3cd7af66a3cc15f12dd85e4c62cced56e84f394097345ba"
+  },
+  "signatures": [
+    {
+      "messageHex": "",
+      "signatureHex": "0413286733D6F17405989EAFC04B4BC95CB47DCD4949862C977800968DC1588F571A8EBDE9CE89BE25219FEDB6BF085DECE4FEF2509903F93E3157DD115E571F"
+    },
+    {
+      "messageHex": "135CA5EE3780C9125BA4ED",
+      "signatureHex": "083917CFC95D6379969DD731C197E77FABFC12FDD52BE76786856BAA7C49DA8C7B487A88B10AE191F6B6832E6B59291D3ADF83DF1AE1495654BDFCF5FE2F6FD6"
+    },
+    {
+      "messageHex": "135CA5EE3780C9125BA4ED367FC8115AA3EC357EC71059A2EB347DC60F58A1EA337CC50E57A0E9327BC40D569FE8317AC30C559EE73079C20B549DE62F78C10A539CE52E77C009529BE42D76BF08519AE32C75BE075099E22B74BD064F98E12A73BC054E97E02972BB044D96DF2871BA034C95DE2770B9024B94DD266FB8014A93DC256EB7004992DB246DB6FF4891DA",
+      "signatureHex": "AA7307826FF276D56AADEB67636FF7659BCA11BBD52DFCEE15C52E7A3F78F4307CAF22BAD7203DB3AF99789F677C61DB46BF17B4AD12D1C6F6D2FB5A0B4902F4"
+    }
+  ],
+  "png": [
+    {
+      "version": 1,
+      "payloadBytes": 14,
+      "sha256": {
+        "180": "0fa720fdfcd2f39e74defa3e69f6da66666b4fd337c33462db61804dabd1f344",
+        "240": "afcfbf3f7f8821f2e1b689815da156ce9224b21a7a4d1430d836a1d7de75affb"
+      }
+    },
+    {
+      "version": 2,
+      "payloadBytes": 26,
+      "sha256": {
+        "180": "cd1068cd40027d3407b6588beea11752cafacf01819099f2a52a12436ba769ab",
+        "240": "d884004818ae5664f128d2dddcb0269c2a22d3f50b1a9b537d4cc323eb10a440"
+      }
+    },
+    {
+      "version": 3,
+      "payloadBytes": 42,
+      "sha256": {
+        "180": "ce410f415bd72e4c799d433391dd932acbf6eaa882dc8ee95b5b9792b2beda30",
+        "240": "2365faea140e43f0e4cee310d05650826ab5b4b00f0ed69fd0615cfd739228db"
+      }
+    },
+    {
+      "version": 4,
+      "payloadBytes": 62,
+      "sha256": {
+        "180": "7e4f9b10de2f3820dbcde8c3f0f83a571323245138f713dad6b865592fbb5200",
+        "240": "b4d86efb1139c86e2f147b456af47a5ec140f3d1b1e5dae5e4bc942220715d04"
+      }
+    },
+    {
+      "version": 5,
+      "payloadBytes": 84,
+      "sha256": {
+        "180": "a34f3a66ab5c45981f0d7661fc1a96010e330c39968c3c02ade44457b9d054c0",
+        "240": "1c3002c2a25c9fd96dbc2bb1337283ba4f4e2547ef03f15c20eb2cf631bac106"
+      }
+    },
+    {
+      "version": 6,
+      "payloadBytes": 106,
+      "sha256": {
+        "180": "a9d3711e7b95eaf728e9789c2e3241092a2c0812c0a0a72f10ea6a62cc54e859",
+        "240": "14ab124ef7381bcaddb45362da4433296b5b62827dc3110f8e3f1ebb0ed71774"
+      }
+    },
+    {
+      "version": 7,
+      "payloadBytes": 122,
+      "sha256": {
+        "180": "6d71572c5c1302e4e46c843ba228100dcd54b0ecec54cfe1cb6f5a35fe3d7760",
+        "240": "0c2d42d860616359b4d1deb372b9be8a6abd824ea7ce87b4642f83b5bf4b9aff"
+      }
+    },
+    {
+      "version": 8,
+      "payloadBytes": 152,
+      "sha256": {
+        "180": "e6745cc32216a7ef00b4ff860baac1f455b430add5ae2e12c583a251efcd9a54",
+        "240": "e10aefdf8f61abb897919ee905f29e33c0200442ffdcbc13fa65e029076e2b0d"
+      }
+    },
+    {
+      "version": 9,
+      "payloadBytes": 180,
+      "sha256": {
+        "180": "78d32c2c2b0fbd013b84f8538c4f5cf08c933dc79ebfb28b5fda0e64c6ee73c7",
+        "240": "dd38475923fd40c83605bb5b7412e0eb684876451934ad12db740005bd9bd536"
+      }
+    },
+    {
+      "version": 10,
+      "payloadBytes": 213,
+      "sha256": {
+        "180": "df1942d99e5ced82dfe32bb37bf0a3f3bfda52259576c8642fdf7a673f9b1b46",
+        "240": "e8dc5249cb84553d23460be450bd3fdfbfe2f3110014b8df5a136d2f52a62845"
+      }
+    }
+  ]
+}

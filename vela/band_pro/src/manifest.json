@@ -1,8 +1,8 @@
 {
   "package": "club.geekpie.techpie",
   "name": "TechPie",
-  "versionName": "0.15.30",
-  "versionCode": 78,
+  "versionName": "0.15.33",
+  "versionCode": 81,
   "minPlatformVersion": 1200,
   "icon": "/common/logo.png",
   "deviceTypeList": [

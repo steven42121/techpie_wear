@@ -87,6 +87,11 @@ function encodeGrayPng(width, height, pixels) {
   for (let y = 0; y < height; y++) {
     raw.set(pixels.subarray(y * width, (y + 1) * width), y * stride + 1)
   }
+  return encodeGrayScanlines(width, height, raw)
+}
+
+// QR 渲染可直接写带 filter 字节的扫描行，省去一份 dim² 像素缓冲和整图复制。
+function encodeGrayScanlines(width, height, raw) {
   const ihdr = new Uint8Array([
     (width >>> 24) & 0xff, (width >>> 16) & 0xff, (width >>> 8) & 0xff, width & 0xff,
     (height >>> 24) & 0xff, (height >>> 16) & 0xff, (height >>> 8) & 0xff, height & 0xff,
@@ -136,11 +141,14 @@ function renderQr(qr, targetDim) {
   const total = qr.size + quiet * 2
   const scale = Math.max(1, Math.floor(targetDim / total))
   const dim = total * scale
-  const pixels = new Uint8Array(dim * dim).fill(255)
+  const stride = dim + 1
+  const raw = new Uint8Array(dim * stride).fill(255)
+  for (let y = 0; y < dim; y++) raw[y * stride] = 0
   for (let y = 0; y < qr.size; y++) {
     const row = qr.modules[y]
     const py = (y + quiet) * scale
-    // 相邻暗模块合并成一次 fill：fill 调用数从 模块数×scale 降到 行程数×scale。
+    const start = py * stride
+    // 每个模块行只填充一条像素行，其余 scale-1 行用原生 set 复制。
     let x = 0
     while (x < qr.size) {
       if (!row[x]) {
@@ -151,13 +159,13 @@ function renderQr(qr, targetDim) {
       while (x2 < qr.size && row[x2]) x2++
       const px = (x + quiet) * scale
       const len = (x2 - x) * scale
-      for (let dy = 0; dy < scale; dy++) {
-        pixels.fill(0, (py + dy) * dim + px, (py + dy) * dim + px + len)
-      }
+      raw.fill(0, start + 1 + px, start + 1 + px + len)
       x = x2
     }
+    const scanline = raw.subarray(start, start + stride)
+    for (let dy = 1; dy < scale; dy++) raw.set(scanline, start + dy * stride)
   }
-  return encodeGrayPng(dim, dim, pixels)
+  return encodeGrayScanlines(dim, dim, raw)
 }
 
 // qr: { size, modules } -> 180x180 (or scaled) grayscale PNG bytes

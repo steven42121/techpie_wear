@@ -410,6 +410,9 @@ import brightness from '@system.brightness'
 import storage from '@system.storage'
 import router from '@system.router'
 
+const { makeBrightnessSession } = require('../../common/brightness-session.js')
+const { credentialError } = require('../../common/offline-credential.js')
+
 // 加密/二维码模块体积大，推迟到首次生成离线码时再加载（启动优化）。
 // const ringmod = require('../../common/ring.js')
 let cryptoKit = null
@@ -455,7 +458,7 @@ export default {
     connOk: false,
     connText: '未连接',
     page: 1,
-    syncLabel: '同步 0.16.0',
+    syncLabel: '同步 0.16.3',
     focusTitle: 'TechPie',
     focusSub: '',
     focusLoc: '',
@@ -487,8 +490,9 @@ export default {
     this.chunkParts = {}
     this.qrParts = {}
     this.qrSeq = 0
-    this.savedBrightness = null
-    this.savedMode = null
+    this.brightnessSession = makeBrightnessSession(brightness)
+    this.pageVisible = true
+    this.pageDestroyed = false
     this.brightnessToken = 0
     this.logText = '准备就绪'
     this.cred = null
@@ -501,8 +505,6 @@ export default {
       this.createConn()
       this.checkState()
       this.requestSchedule(false)
-      // TODO(test): 模拟器联调数据注入，真机出包前删除本行及 injectTest 方法
-      this.later(() => { this.injectTest() }, 300)
       // 每分钟刷新表盘时间指针/焦点课，仅在课程页时真正重绘。
       this.dialTimer = setInterval(() => {
         if (this.page === 1) {
@@ -749,80 +751,42 @@ export default {
   scheduleBrightness(boost) {
     this.brightnessToken += 1
     const token = this.brightnessToken
-    if (boost) {
-      // 等滑页动画结束再调系统亮度，避免与页面切换竞争。
+    if (boost && this.pageVisible && !this.pageDestroyed) {
+      // Wait for the page animation; hidden/destroyed sessions cannot boost.
       this.later(() => {
-        if (token !== this.brightnessToken || this.page !== 2) {
-          return
-        }
-        this.boostBrightness()
+        if (token !== this.brightnessToken || this.page !== 2 ||
+            !this.pageVisible || this.pageDestroyed) return
+        this.brightnessSession.boost()
       }, 500)
     } else {
       this.restoreBrightness()
     }
   },
-  boostBrightness() {
-    if (!brightness) {
-      return
-    }
-    brightness.getMode({
-      success: (modeRes) => {
-        const mode = modeRes && typeof modeRes.mode === 'number' ? modeRes.mode : 0
-        brightness.getValue({
-          success: (res) => {
-            if (this.savedBrightness === null) {
-              this.savedBrightness = res.value
-              this.savedMode = mode
-            }
-            if (this.page !== 2) {
-              return
-            }
-            if (mode === 1) {
-              brightness.setMode({ mode: 0 })
-              this.later(() => {
-                if (this.page === 2) {
-                  brightness.setValue({ value: 255 })
-                }
-              }, 300)
-            } else {
-              brightness.setValue({ value: 255 })
-            }
-          },
-          fail: () => {}
-        })
-      },
-      fail: () => {}
-    })
-  },
   restoreBrightness() {
-    if (!brightness) {
-      return
-    }
-    if (this.savedBrightness === null) {
-      return
-    }
-    const value = this.savedBrightness
-    const mode = this.savedMode
-    this.savedBrightness = null
-    this.savedMode = null
-    brightness.setValue({ value })
-    if (mode === 1) {
-      this.later(() => {
-        brightness.setMode({ mode: 1 })
-      }, 300)
-    }
+    // Invalidates delayed boosts and asynchronous reads from older sessions.
+    this.brightnessToken += 1
+    if (this.brightnessSession) this.brightnessSession.restore()
+  },
+  onShow() {
+    if (this.pageDestroyed) return
+    this.pageVisible = true
+    this.scheduleBrightness(this.page === 2)
   },
   onHide() {
+    this.pageVisible = false
     this.restoreBrightness()
   },
   onDestroy() {
+    this.pageDestroyed = true
+    this.pageVisible = false
+    this.brightnessToken += 1
+    if (this.brightnessSession) this.brightnessSession.destroy()
     if (this.dialTimer) {
       clearInterval(this.dialTimer)
       this.dialTimer = 0
     }
-    this.restoreBrightness()
+    // System callback cleanup is independent of these page timers.
     this.clearTimers()
-    // 退出时清掉内存中的私钥与签名任务；凭证本身留在 storage，下次启动再载入。
     this.signJob = null
     this.cred = null
     this.maybeGC()
@@ -1124,29 +1088,30 @@ export default {
   },
   // 凭证字段校验：只收 hex 且限长，挡住异常/伪造载荷撑爆内存与签名缓冲。
   validCred(obj) {
-    const hex = (s, max) => typeof s === 'string' && s.length > 0 &&
-      s.length <= max && /^[0-9a-fA-F]+$/.test(s)
-    return !!obj && hex(obj.privateKey, 128) && hex(obj.pubX, 128) &&
-      hex(obj.pubY, 128) && hex(obj.authorInfo, 4096) &&
-      typeof obj.expiresAt === 'number'
+    return credentialError(obj) === ''
+  },
+  rejectCred(message) {
+    this.clearCred()
+    this.qrHint = message
+    this.log(message)
   },
   loadCred() {
-    if (!storage) {
-      return
-    }
+    if (!storage) return
     storage.get({
       key: 'offline_cred',
       success: (data) => {
+        if (this.pageDestroyed) return
+        if (data === '' || data === null || data === undefined) return
         try {
           const obj = typeof data === 'string' ? JSON.parse(data) : data
-          if (this.validCred(obj)) {
-            this.cred = obj
-            this.signBtnLabel = '生成离线码'
-            if (this.qrPath === '') {
-              this.qrHint = '点按下方按钮生成离线码'
-            }
-          }
-        } catch (e) {}
+          const error = credentialError(obj)
+          if (error) { this.rejectCred(error); return }
+          this.cred = obj
+          this.signBtnLabel = '生成离线码'
+          if (this.qrPath === '') this.qrHint = '点按下方按钮生成离线码'
+        } catch (e) {
+          this.rejectCred('凭证缓存无效，请在手机端重新同步')
+        }
       },
       fail: () => {}
     })
@@ -1167,10 +1132,10 @@ export default {
     this.log('离线凭证已清除')
   },
   saveCred(msg) {
-    if (!this.validCred(msg)) {
-      this.qrHint = '凭证数据无效，请重新同步'
-      this.signBtnLabel = '同步授权'
-      this.log('凭证数据无效，已拒收')
+    if (this.pageDestroyed) return
+    const error = credentialError(msg)
+    if (error) {
+      this.rejectCred(error)
       return
     }
     this.cred = msg
@@ -1216,6 +1181,8 @@ export default {
     if (!cred || this.signing) {
       return
     }
+    const error = credentialError(cred)
+    if (error) { this.rejectCred(error); return }
     const nowSec = Math.floor(Date.now() / 1000)
     if (this.credExpired()) {
       this.qrHint = '离线授权已过期，请在手机续期'
@@ -1257,9 +1224,8 @@ export default {
     if (!job) {
       return
     }
-    // 时间预算内连续求值：真机 9s 里绝大部分是每步一次 setTimeout + 进度重绘的开销
-    //（QuickJS 标定全管线计算仅 ~46ms）。预算 40ms 让单次同步块有上界，
-    // 又能在 1~2 个滴答内跑完 31 步。
+    // 预算内批处理，减少定时器和进度更新次数。
+    // 每步结束后才检查时间，40ms 是软预算；实际阻塞还取决于单步耗时。
     const deadline = Date.now() + 40
     let finished = false
     try {
@@ -1361,58 +1327,6 @@ export default {
 //     // 表盘背景只在课程页显示，且双缓冲切换触发重绘
 //     this.dialCls = this.page === 1 ? (this.dialFlip ? 'dial-b' : 'dial-a') : ''
 //   },
-  // TODO(test): 模拟器联调数据，走真实 handleMessage 渲染管线，真机出包前整体删除
-  injectTest() {
-    const now = new Date()
-    const fmt = (d) => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)
-    const mk = (d) => {
-      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d)
-      return fmt(t)
-    }
-    const hm = (h, m) => h * 60 + m
-    const cur = now.getHours() * 60 + now.getMinutes()
-    const st = (s, e) => cur >= s && cur < e ? 'ongoing' : (cur >= e ? 'past' : 'future')
-    const C = (n, s, e, loc) => ({ n: n, s: s, e: e, loc: loc, st: st(hm(parseInt(s, 10), parseInt(s.substring(3), 10)), hm(parseInt(e, 10), parseInt(e.substring(3), 10))) })
-    const week = {
-      t: 'schedule.week',
-      days: [
-        { date: mk(-1), courses: [C('高等数学', '08:00', '09:40', '教三-305'), C('大学英语', '10:00', '11:40', '外语楼-201')] },
-        { date: mk(0), courses: [
-          C('高等数学', '08:00', '09:40', '教三-305'),
-          C('大学英语', '10:00', '11:40', '外语楼-201'),
-          C('数据结构', '14:00', '15:40', '教五-412'),
-          C('操作系统', '16:00', '17:40', '教五-408'),
-          C('体育（篮球）', '19:00', '20:40', '西区体育馆')
-        ] },
-        { date: mk(1), courses: [
-          C('计算机网络', '08:00', '09:40', '教四-201'),
-          C('编译原理', '10:00', '11:40', '教四-203'),
-          C('实验课', '14:00', '16:40', '实验楼B-105')
-        ] }
-      ]
-    }
-    const assign = {
-      t: 'assignments.snap',
-      items: [
-        { title: '高等数学第三章习题', left: '明天截止', course: '高等数学', due: '23:59' },
-        { title: '操作系统实验报告', left: '还剩2天', course: '操作系统', due: '周五 18:00' },
-        { title: '英语作文 My Campus', left: '还剩3天', course: '大学英语', due: '周六 12:00' }
-      ]
-    }
-    const cred = {
-      t: 'offline.cred',
-      privateKey: '3945208f7b2144b13f0e8f9e6b126f2d3f67345371e00718c50f4a18f6d1d16b',
-      pubX: '09f9df311e5421a150dd7d11d3e2d2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2',
-      pubY: '1c7c4b2e2c0b3f6f9a8f7b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e',
-      authorInfo: 'A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90',
-      checksum: 90,
-      expiresAt: Math.floor(Date.now() / 1000) + 2592000
-    }
-    this.handleMessage(JSON.stringify(week))
-    this.handleMessage(JSON.stringify(assign))
-    this.handleMessage(JSON.stringify(cred))
-    this.log('已注入联调数据')
-  },
   log(msg) {
     // 运行时日志走内存字段，避免 console 输出拖慢热路径（启动优化）。
     this.logText = msg

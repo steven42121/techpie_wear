@@ -394,7 +394,8 @@ import brightness from '@system.brightness'
 import storage from '@system.storage'
 import router from '@system.router'
 
-const TEST_DATA = false // 测试数据开关：出真包前改 false
+const { makeBrightnessSession } = require('../../common/brightness-session.js')
+const { credentialError } = require('../../common/offline-credential.js')
 
 // 加密/二维码模块体积大，推迟到首次生成离线码时再加载（启动优化）。
 let cryptoKit = null
@@ -460,8 +461,9 @@ export default {
     this.chunkParts = {}
     this.qrParts = {}
     this.qrSeq = 0
-    this.savedBrightness = null
-    this.savedMode = null
+    this.brightnessSession = makeBrightnessSession(brightness)
+    this.pageVisible = true
+    this.pageDestroyed = false
     this.brightnessToken = 0
     this.logText = ''
     this.cred = null
@@ -481,39 +483,10 @@ export default {
       this.loadCred()
       this.createConn()
       this.checkState()
-      if (TEST_DATA) {
-        this.seedTestData()
-      } else {
-        this.requestSchedule(true)
-      }
+      this.requestSchedule(true)
     } catch (e) {
       this.log('初始化异常: ' + e)
     }
-  },
-  seedTestData() {
-    const days = []
-    for (let d = -2; d <= 3; d++) {
-      days.push({
-        date: this.dateKey(d),
-        courses: [
-          { n: '高等数学A', loc: '教学楼A301', s: '08:00', e: '09:40', st: 'past' },
-          { n: '大学物理实验超长课程名称测试两行换行效果', loc: '理科实验楼B205', s: '10:00', e: '11:40', st: 'ongoing' },
-          { n: '英语听说', loc: '外语楼101', s: '14:00', e: '15:40', st: 'upcoming' },
-          { n: '数据结构', loc: '信息楼401', s: '16:00', e: '17:40', st: 'upcoming' }
-        ]
-      })
-    }
-    this.applyWeek({ t: 'schedule.week', days: days }, true)
-    this.applyAssignments({
-      t: 'assignments.snap',
-      items: [
-        { title: '线性代数第三章习题很长的标题测试两行显示', course: '线性代数', kind: '作业', due: '10-26 23:59', left: '明天' },
-        { title: '物理实验报告', course: '大学物理', kind: '报告', due: '10-27 18:00', left: '后天' },
-        { title: '英语作文 My Campus Life', course: '英语', kind: '作文', due: '10-28 23:59', left: '10-28' },
-        { title: '数据结构课程设计', course: '数据结构', kind: '项目', due: '11-01 23:59', left: '11-01' }
-      ]
-    }, true)
-    this.log('已载入测试数据')
   },
   createConn() {
     const conn = interconnect.instance()
@@ -748,93 +721,38 @@ export default {
   scheduleBrightness(boost) {
     this.brightnessToken += 1
     const token = this.brightnessToken
-    if (boost) {
-      // 等滑页动画结束再调系统亮度，避免与页面切换竞争。
+    if (boost && this.pageVisible && !this.pageDestroyed) {
+      // Wait for the page animation; hidden/destroyed sessions cannot boost.
       this.later(() => {
-        if (token !== this.brightnessToken || this.page !== 2) {
-          return
-        }
-        this.boostBrightness(token)
+        if (token !== this.brightnessToken || this.page !== 2 ||
+            !this.pageVisible || this.pageDestroyed) return
+        this.brightnessSession.boost()
       }, 500)
     } else {
       this.restoreBrightness()
     }
   },
-  boostBrightness(token) {
-    if (!brightness) {
-      return
-    }
-    // 异步回调回来时若已切页/新会话已开始，一律放弃：
-    // 防止把提亮后的 255 误记成「原亮度」，导致恢复时把用户亮度永久锁在 255。
-    const alive = () => token === this.brightnessToken && this.page === 2
-    brightness.getMode({
-      success: (modeRes) => {
-        if (!alive()) {
-          return
-        }
-        const mode = modeRes && typeof modeRes.mode === 'number' ? modeRes.mode : 0
-        brightness.getValue({
-          success: (res) => {
-            if (!alive()) {
-              return
-            }
-            if (this.savedBrightness === null) {
-              this.savedBrightness = res.value
-              this.savedMode = mode
-            }
-            if (mode === 1) {
-              brightness.setMode({ mode: 0 })
-              this.later(() => {
-                if (alive()) {
-                  brightness.setValue({ value: 255 })
-                }
-              }, 300)
-            } else {
-              brightness.setValue({ value: 255 })
-            }
-          },
-          fail: () => {}
-        })
-      },
-      fail: () => {}
-    })
+  restoreBrightness() {
+    // Invalidates delayed boosts and asynchronous reads from older sessions.
+    this.brightnessToken += 1
+    if (this.brightnessSession) this.brightnessSession.restore()
   },
-  restoreBrightness(immediate) {
-    if (!brightness) {
-      return
-    }
-    if (this.savedBrightness === null) {
-      return
-    }
-    const value = this.savedBrightness
-    const mode = this.savedMode
-    this.savedBrightness = null
-    this.savedMode = null
-    const token = this.brightnessToken
-    brightness.setValue({ value })
-    if (mode === 1) {
-      // 自动亮度延后恢复，让手动值先生效；若用户又切回消费码页开始新会话则放弃。
-      const applyAuto = () => {
-        if (this.brightnessToken !== token) {
-          return
-        }
-        brightness.setMode({ mode: 1 })
-      }
-      if (immediate) {
-        applyAuto()
-      } else {
-        this.later(applyAuto, 300)
-      }
-    }
+  onShow() {
+    if (this.pageDestroyed) return
+    this.pageVisible = true
+    this.scheduleBrightness(this.page === 2)
   },
   onHide() {
+    this.pageVisible = false
     this.restoreBrightness()
   },
   onDestroy() {
-    // immediate：销毁会 clearTimers，延时恢复会被吃掉，退出时直接恢复自动亮度。
-    this.restoreBrightness(true)
+    this.pageDestroyed = true
+    this.pageVisible = false
+    this.brightnessToken += 1
+    if (this.brightnessSession) this.brightnessSession.destroy()
+    // System callback cleanup is independent of these page timers.
     this.clearTimers()
-    // 退出时清掉内存中的私钥与签名任务；凭证本身留在 storage，下次启动再载入。
     this.signJob = null
     this.cred = null
     this.maybeGC()
@@ -1132,29 +1050,30 @@ export default {
   },
   // 凭证字段校验：只收 hex 且限长，挡住异常/伪造载荷撑爆内存与签名缓冲。
   validCred(obj) {
-    const hex = (s, max) => typeof s === 'string' && s.length > 0 &&
-      s.length <= max && /^[0-9a-fA-F]+$/.test(s)
-    return !!obj && hex(obj.privateKey, 128) && hex(obj.pubX, 128) &&
-      hex(obj.pubY, 128) && hex(obj.authorInfo, 4096) &&
-      typeof obj.expiresAt === 'number'
+    return credentialError(obj) === ''
+  },
+  rejectCred(message) {
+    this.clearCred()
+    this.qrHint = message
+    this.log(message)
   },
   loadCred() {
-    if (!storage) {
-      return
-    }
+    if (!storage) return
     storage.get({
       key: 'offline_cred',
       success: (data) => {
+        if (this.pageDestroyed) return
+        if (data === '' || data === null || data === undefined) return
         try {
           const obj = typeof data === 'string' ? JSON.parse(data) : data
-          if (this.validCred(obj)) {
-            this.cred = obj
-            this.signBtnLabel = '生成离线码'
-            if (this.qrPath === '') {
-              this.qrHint = '点按下方按钮生成离线码'
-            }
-          }
-        } catch (e) {}
+          const error = credentialError(obj)
+          if (error) { this.rejectCred(error); return }
+          this.cred = obj
+          this.signBtnLabel = '生成离线码'
+          if (this.qrPath === '') this.qrHint = '点按下方按钮生成离线码'
+        } catch (e) {
+          this.rejectCred('凭证缓存无效，请在手机端重新同步')
+        }
       },
       fail: () => {}
     })
@@ -1175,10 +1094,10 @@ export default {
     this.log('离线凭证已清除')
   },
   saveCred(msg) {
-    if (!this.validCred(msg)) {
-      this.qrHint = '凭证数据无效，请重新同步'
-      this.signBtnLabel = '同步授权'
-      this.log('凭证数据无效，已拒收')
+    if (this.pageDestroyed) return
+    const error = credentialError(msg)
+    if (error) {
+      this.rejectCred(error)
       return
     }
     this.cred = msg
@@ -1224,6 +1143,8 @@ export default {
     if (!cred || this.signing) {
       return
     }
+    const error = credentialError(cred)
+    if (error) { this.rejectCred(error); return }
     const nowSec = Math.floor(Date.now() / 1000)
     if (this.credExpired()) {
       this.qrHint = '离线授权已过期，请在手机续期'
@@ -1265,9 +1186,8 @@ export default {
     if (!job) {
       return
     }
-    // 时间预算内连续求值：真机 9s 里绝大部分是每步一次 setTimeout + 进度重绘的开销
-    //（QuickJS 标定全管线计算仅 ~46ms）。预算 40ms 让单次同步块有上界，
-    // 又能在 1~2 个滴答内跑完 31 步。
+    // 预算内批处理，减少定时器和进度更新次数。
+    // 每步结束后才检查时间，40ms 是软预算；实际阻塞还取决于单步耗时。
     const deadline = Date.now() + 40
     let finished = false
     try {

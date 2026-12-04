@@ -397,9 +397,9 @@ function cmp(a, b) {
 function subInto(r, a, b) {
   let borrow = 0
   for (let i = 0; i < LIMBS; i++) {
-    let d = a[i] - b[i] - borrow
-    if (d < 0) { d += 0x10000; borrow = 1 } else { borrow = 0 }
-    r[i] = d
+    const difference = a[i] - b[i] - borrow
+    r[i] = difference & 0xffff
+    borrow = difference >>> 31
   }
   return borrow
 }
@@ -407,9 +407,9 @@ function subInto(r, a, b) {
 function addInto(r, a, b) {
   let carry = 0
   for (let i = 0; i < LIMBS; i++) {
-    let s = a[i] + b[i] + carry
-    if (s >= 0x10000) { s -= 0x10000; carry = 1 } else { carry = 0 }
-    r[i] = s
+    const sum = a[i] + b[i] + carry
+    r[i] = sum & 0xffff
+    carry = sum >>> 16
   }
   return carry
 }

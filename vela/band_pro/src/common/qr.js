@@ -1,4 +1,4 @@
-// Minimal QR encoder: byte mode, EC level M, versions 1-6, all 8 masks.
+// Minimal QR encoder: byte mode, EC level M, versions 1-10, all 8 masks.
 // Matrix output matches the QR standard bit-for-bit (verified vs `qrcode` npm).
 'use strict'
 
