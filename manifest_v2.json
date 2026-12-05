@@ -2,7 +2,7 @@
   "item": {
     "id": "club.geekpie.techpie",
     "restype": "quick_app",
-    "name": "techpie",
+    "name": "TechPie",
     "description": "上科大校园服务平台techpie的手环版本\nTechPie 校园助手 · 小米手环\n把课表、待交作业和校园卡消费码放到手腕上。\n\n主要功能\n课表：查看课程名称、时间和地点，支持前后切换日期。\n作业：查看手机端同步的待交作业和截止信息。\n本地缓存：课表、作业同步后可在断开手机连接时查看缓存内容。\n消费码：支持向手机请求消费码；同步有效离线授权后，可在穿戴端本地生成离线消费码。\n使用条件\nTechPie 面向上海科技大学校园服务。本页为小米手环的穿戴端，需要配合手机端 TechPie 使用。请先在手机端登录并完成校园服务配置；课表、作业与离线授权均需从手机端同步。离线消费码只在授权有效期内可生成，实际可用范围以校园服务支持情况为准。",
     "preview": [
       "media/截图 2026-12-04 13-37-04.png",
@@ -10,7 +10,7 @@
       "media/截图 2026-12-04 13-38-05.png"
     ],
     "icon": "media/techpie-p-dark-1024.webp",
-    "cover": "media/techpie-astrobox-cover-2400x1600.png",
+    "cover": "media/techpie-astrobox-cover-v2-1200x800.png",
     "author": [
       {
         "name": "steven",
